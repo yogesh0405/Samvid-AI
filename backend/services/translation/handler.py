@@ -22,7 +22,7 @@ def translate_with_groq(text, lang_name, api_key):
         return ""
     client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-20b",
         messages=[
             {"role": "system", "content": f"Translate the following text to {lang_name}. Output only the translated text, nothing else."},
             {"role": "user", "content": text[:2000]},

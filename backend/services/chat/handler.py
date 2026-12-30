@@ -45,7 +45,7 @@ def lambda_handler(event, context):
         messages.append({"role": "user", "content": question})
         api_key = get_openai_api_key()
         client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
-        response = client.chat.completions.create(model="llama-3.3-70b-versatile", messages=messages, temperature=0.1, max_tokens=1000)
+        response = client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.1, max_tokens=1000)
         raw = response.choices[0].message.content.strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]

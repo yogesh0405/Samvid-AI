@@ -65,7 +65,7 @@ def lambda_handler(event: dict, context) -> dict:
         )
 
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-20b",
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": build_user_prompt(extracted_text)},
@@ -98,7 +98,7 @@ def lambda_handler(event: dict, context) -> dict:
             "risks": analysis.get("risks", []),
             "actionsToTake": analysis.get("actions_to_take", []),
             "disclaimer": "This analysis is AI-generated for informational purposes only. Consult a qualified lawyer.",
-            "modelUsed": "llama-3.3-70b-versatile",
+            "modelUsed": "openai/gpt-oss-20b",
             "analyzedAt": now_iso(),
             "promptTokens": response.usage.prompt_tokens,
             "completionTokens": response.usage.completion_tokens,
@@ -115,7 +115,7 @@ def lambda_handler(event: dict, context) -> dict:
             "document_type_detected": analysis_record["documentTypeDetected"],
             "key_points_count": len(analysis_record["keyPoints"]),
             "risks_count": len(analysis_record["risks"]),
-            "model_used": "llama-3.3-70b-versatile",
+            "model_used": "openai/gpt-oss-20b",
         })
 
     except SamvidError as e:

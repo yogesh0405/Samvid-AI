@@ -13,6 +13,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 import boto3
+from botocore.config import Config
 from botocore.exceptions import ClientError
 
 logger = logging.getLogger(__name__)
@@ -41,7 +42,13 @@ def get_dynamodb():
 def get_s3():
     global _s3_client
     if _s3_client is None:
-        _s3_client = boto3.client("s3")
+        region = os.environ.get("AWS_REGION", "ap-south-1")
+        _s3_client = boto3.client(
+            "s3",
+            region_name=region,
+            endpoint_url=f"https://s3.{region}.amazonaws.com",
+            config=Config(s3={"addressing_style": "virtual"}),
+        )
     return _s3_client
 
 
@@ -162,7 +169,13 @@ def delete_document_records(document_id: str):
 
 def generate_presigned_upload_url(bucket: str, s3_key: str, mime_type: str, expires_in: int = 3600) -> str:
     """Generate a presigned PUT URL for direct browser upload."""
-    s3 = get_s3()
+    region = os.environ.get("AWS_REGION", "ap-south-1")
+    s3 = boto3.client(
+        "s3",
+        region_name=region,
+        endpoint_url=f"https://s3.{region}.amazonaws.com",
+        config=Config(s3={"addressing_style": "virtual"}),
+    )
     url = s3.generate_presigned_url(
         ClientMethod="put_object",
         Params={

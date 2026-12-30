@@ -34,7 +34,7 @@ Base definitions: {json.dumps(base_defs)}
 Return ONLY valid JSON: {{"terms": [{{"term": "Term", "simpleMeaning": "one sentence", "contextualMeaning": "in this document", "example": "example"}}]}}"""
         api_key = get_openai_api_key()
         client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
-        response = client.chat.completions.create(model="llama-3.3-70b-versatile", messages=[{"role": "system", "content": "Legal dictionary for Indian citizens. Output ONLY valid JSON."}, {"role": "user", "content": prompt}], temperature=0.1, max_tokens=2000)
+        response = client.chat.completions.create(model="openai/gpt-oss-20b", messages=[{"role": "system", "content": "Legal dictionary for Indian citizens. Output ONLY valid JSON."}, {"role": "user", "content": prompt}], temperature=0.1, max_tokens=2000)
         raw = response.choices[0].message.content.strip()
         if raw.startswith("```"):
             raw = raw.split("```")[1]

@@ -13,6 +13,7 @@ Globals:
         DOCUMENTS_BUCKET: !Ref DocumentsBucket
         AUDIO_BUCKET: !Ref AudioBucket
         OPENAI_SECRET_NAME: !Ref OpenAISecret
+        AI_KEY_VERSION: "2"
         ENVIRONMENT: !Ref Environment
         LOG_LEVEL: INFO
     Layers:
@@ -58,6 +59,12 @@ Resources:
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [GET, PUT, HEAD]
+            AllowedOrigins: ['*']
+            MaxAge: 3600
 
   AudioBucket:
     Type: AWS::S3::Bucket
