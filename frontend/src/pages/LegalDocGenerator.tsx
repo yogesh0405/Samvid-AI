@@ -1,11 +1,22 @@
 /**
- * Samvid AI - Legal Document Generator
- * Generates reply letters, bail applications, objection letters based on analysis
+ * Samvid AI — Legal Document Generator
+ * Drafts bail applications, reply notices, objection letters, and complaints in a print-ready folio.
  */
-import React, { useState, useEffect } from "react";
-import axios from "axios";
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import {
+  ArrowLeftIcon,
+  Button,
+  Card,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  Input,
+  StateView,
+  StatusChip,
+} from '../components/ui';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001/api/v1";
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1';
 
 interface LegalDocGeneratorProps {
   documentId: string;
@@ -14,36 +25,32 @@ interface LegalDocGeneratorProps {
 
 const TEMPLATES = [
   {
-    id: "bail_application",
-    icon: "🔓",
-    title: "Bail Application",
-    description: "Generate a bail application for the accused based on warrant details",
-    color: "#7c3aed",
-    bg: "#faf5ff",
+    id: 'bail_application',
+    title: 'Bail Application',
+    description: 'Draft a formal bail application based on warrant and case details.',
+    category: 'Criminal',
+    sections: ['Court Heading', 'Prayer for Bail', 'Grounds & Roots', 'Verification'],
   },
   {
-    id: "reply_notice",
-    icon: "📝",
-    title: "Reply Notice",
-    description: "Draft a formal reply to the legal notice or warrant",
-    color: "#0369a1",
-    bg: "#eff6ff",
+    id: 'reply_notice',
+    title: 'Reply Notice',
+    description: 'Draft a formal reply responding to a legal notice or summons.',
+    category: 'Notice',
+    sections: ['Acknowledgment', 'Pointwise Denial', 'Evidence Request', 'Closing'],
   },
   {
-    id: "objection_letter",
-    icon: "✋",
-    title: "Objection Letter",
-    description: "Generate an objection letter for unfair clauses in the document",
-    color: "#b45309",
-    bg: "#fffbeb",
+    id: 'objection_letter',
+    title: 'Objection Letter',
+    description: 'Draft an objection letter addressing unfair or risky clauses.',
+    category: 'Contract',
+    sections: ['Clause Citations', 'Proposed Amendments', 'Response Window'],
   },
   {
-    id: "legal_complaint",
-    icon: "📋",
-    title: "Legal Complaint Draft",
-    description: "Draft a complaint letter to the appropriate authority",
-    color: "#dc2626",
-    bg: "#fef2f2",
+    id: 'legal_complaint',
+    title: 'Legal Complaint Draft',
+    description: 'Draft a formal complaint letter to the appropriate authority.',
+    category: 'Complaint',
+    sections: ['Statement of Facts', 'Grievances', 'Relief Sought', 'Enclosures'],
   },
 ];
 
@@ -61,89 +68,97 @@ function stripMarkdown(text: string): string {
 
 export default function LegalDocGenerator({ documentId, onBack }: LegalDocGeneratorProps) {
   const [analysis, setAnalysis] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(documentId));
   const [generating, setGenerating] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
-  const [generatedDoc, setGeneratedDoc] = useState("");
-  const [userName, setUserName] = useState("");
-  const [userAddress, setUserAddress] = useState("");
+  const [generatedDoc, setGeneratedDoc] = useState('');
+  const [userName, setUserName] = useState('');
+  const [userAddress, setUserAddress] = useState('');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    axios.get(`${BASE_URL}/documents/${documentId}/results`)
-      .then(res => setAnalysis(res.data.data?.analysis))
+    if (!documentId) {
+      setLoading(false);
+      return;
+    }
+    axios
+      .get(`${BASE_URL}/documents/${documentId}/results`)
+      .then((res) => setAnalysis(res.data.data?.analysis))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [documentId]);
 
-  const generateDocument = async (templateId: string) => {
-    if (!analysis) return;
-    setSelectedTemplate(templateId);
-    setGenerating(true);
-    setGeneratedDoc("");
+  const buildPrompt = (templateId: string, docAnalysis: any, name: string, address: string) => {
+    const docType = docAnalysis?.document_type_detected || 'legal document';
+    const summary = docAnalysis?.plain_language_summary || '';
+    const risks = (docAnalysis?.risks || [])
+      .map((r: any) => r.clauseText || r.clause_text)
+      .join(', ');
 
-    const prompt = buildPrompt(templateId, analysis, userName, userAddress);
-
-    try {
-      const res = await axios.post(`${BASE_URL}/documents/${documentId}/chat`, {
-        question: prompt,
-        sessionId: "doc-gen-" + templateId,
-        history: [],
-      });
-      const raw = res.data.data?.answer || "";
-      setGeneratedDoc(stripMarkdown(raw));
-    } catch {
-      setGeneratedDoc("Failed to generate document. Please try again.");
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const buildPrompt = (templateId: string, analysis: any, name: string, address: string) => {
-    const docType = analysis?.document_type_detected || "legal document";
-    const summary = analysis?.plain_language_summary || "";
-    const risks = (analysis?.risks || []).map((r: any) => r.clauseText || r.clause_text).join(", ");
-
-    const PLAIN_TEXT_INSTRUCTION = `IMPORTANT: Write in plain text only. Do NOT use asterisks, markdown, bold formatting, hashtags, or any special characters for formatting. Use only plain English with proper line breaks and spacing. Write as if typing a formal letter on a typewriter.\n\n`;
+    const PLAIN_TEXT_INSTRUCTION =
+      'IMPORTANT: Write in plain text only. Do NOT use asterisks, markdown, bold formatting, hashtags, or any special characters for formatting. Use only plain English with proper line breaks and spacing. Write as if typing a formal letter on a typewriter.\n\n';
 
     const templates: Record<string, string> = {
       bail_application: `${PLAIN_TEXT_INSTRUCTION}Generate a formal bail application in India for the following case. Write it as a complete, ready-to-use document in plain English that a lawyer can review.
 Document type: ${docType}
 Case summary: ${summary}
-Applicant name: ${name || "[APPLICANT NAME]"}
-Address: ${address || "[ADDRESS]"}
+Applicant name: ${name || '[APPLICANT NAME]'}
+Address: ${address || '[ADDRESS]'}
 Include: court address, prayer for bail, grounds for bail (first time offender, cooperation with investigation, roots in society, no flight risk), verification statement.`,
 
       reply_notice: `${PLAIN_TEXT_INSTRUCTION}Generate a formal reply notice/letter in response to this legal document. Write as a complete ready-to-use letter.
 Document type: ${docType}
 Summary: ${summary}
-Sender name: ${name || "[YOUR NAME]"}
-Address: ${address || "[YOUR ADDRESS]"}
+Sender name: ${name || '[YOUR NAME]'}
+Address: ${address || '[YOUR ADDRESS]'}
 Include: acknowledgment of receipt, denial of allegations, request for evidence, warning of legal action if harassment continues, professional closing.`,
 
       objection_letter: `${PLAIN_TEXT_INSTRUCTION}Generate a formal objection letter highlighting unfair clauses in this document. Write as a complete ready-to-use letter.
 Document type: ${docType}
 Summary: ${summary}
 Problematic clauses: ${risks}
-Your name: ${name || "[YOUR NAME]"}
-Address: ${address || "[YOUR ADDRESS]"}
+Your name: ${name || '[YOUR NAME]'}
+Address: ${address || '[YOUR ADDRESS]'}
 Include: specific objections to each unfair clause, proposed amendments, deadline for response, legal consequences of non-response.`,
 
       legal_complaint: `${PLAIN_TEXT_INSTRUCTION}Generate a formal complaint letter to the appropriate authority regarding this legal matter. Write as a complete ready-to-use document.
 Document type: ${docType}
 Summary: ${summary}
-Complainant: ${name || "[YOUR NAME]"}
-Address: ${address || "[YOUR ADDRESS]"}
+Complainant: ${name || '[YOUR NAME]'}
+Address: ${address || '[YOUR ADDRESS]'}
 Include: facts of the matter, specific grievances, relief sought, supporting documents list, prayer to authority.`,
     };
 
-    return templates[templateId] || "";
+    return templates[templateId] || '';
+  };
+
+  const generateDocument = async (templateId: string) => {
+    if (!analysis || !documentId) return;
+    setSelectedTemplate(templateId);
+    setGenerating(true);
+    setGeneratedDoc('');
+
+    const prompt = buildPrompt(templateId, analysis, userName, userAddress);
+
+    try {
+      const res = await axios.post(`${BASE_URL}/documents/${documentId}/chat`, {
+        question: prompt,
+        sessionId: 'doc-gen-' + templateId,
+        history: [],
+      });
+      const raw = res.data.data?.answer || '';
+      setGeneratedDoc(stripMarkdown(raw));
+    } catch {
+      setGeneratedDoc('Failed to generate document. Please try again.');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const downloadDoc = () => {
-    const blob = new Blob([generatedDoc], { type: "text/plain" });
+    const blob = new Blob([generatedDoc], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
     a.download = `samvid-ai-${selectedTemplate}.txt`;
     a.click();
@@ -155,88 +170,245 @@ Include: facts of the matter, specific grievances, relief sought, supporting doc
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const activeTemplateMeta = TEMPLATES.find((t) => t.id === selectedTemplate);
+  const wordCount = generatedDoc ? generatedDoc.trim().split(/\s+/).length : 0;
+
   return (
-    <div style={{ minHeight: "100vh", background: "#f8fafc" }}>
-      <div style={{ background: "white", borderBottom: "1px solid #f3f4f6", padding: "0 24px", position: "sticky", top: 96, zIndex: 100 }}>
-        <div style={{ maxWidth: "900px", margin: "0 auto", display: "flex", alignItems: "center", gap: "16px", height: "64px" }}>
-          <button onClick={onBack} style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: "14px", fontWeight: 600 }}>← Back</button>
-          <div style={{ width: "1px", height: "20px", background: "#f3f4f6" }} />
-          <div style={{ fontSize: "14px", color: "#9ca3af" }}>Legal Document Generator</div>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onBack}
+          leftIcon={<ArrowLeftIcon size={15} />}
+        >
+          Back to Overview
+        </Button>
       </div>
 
-      <div style={{ maxWidth: "900px", margin: "0 auto", padding: "40px 24px" }}>
-        <div style={{ textAlign: "center", marginBottom: "40px" }}>
-          <div style={{ width: "72px", height: "72px", background: "linear-gradient(135deg, #dc2626, #ef4444)", borderRadius: "20px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "32px", margin: "0 auto 16px" }}>📄</div>
-          <h1 style={{ fontSize: "28px", fontWeight: 800, color: "#1f2937", margin: "0 0 8px" }}>Legal Document Generator</h1>
-          <p style={{ fontSize: "15px", color: "#6b7280", margin: 0 }}>Generate court-ready documents based on your case analysis</p>
-        </div>
+      <div>
+        <h1 className="font-display" style={{ fontSize: 'clamp(26px, 3.5vw, 34px)', lineHeight: 1.12 }}>
+          Legal Document Generator
+        </h1>
+        <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Draft structured, advocate-ready responses grounded in your analyzed document
+        </p>
+      </div>
 
-        {/* User details */}
-        <div style={{ background: "white", borderRadius: "16px", border: "1px solid #f3f4f6", padding: "24px", marginBottom: "28px" }}>
-          <div style={{ fontSize: "14px", fontWeight: 700, color: "#374151", marginBottom: "16px" }}>Your Details (Optional)</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-            <input value={userName} onChange={e => setUserName(e.target.value)} placeholder="Your full name" style={{ fontSize: "14px", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "10px 14px", outline: "none" }} />
-            <input value={userAddress} onChange={e => setUserAddress(e.target.value)} placeholder="Your address" style={{ fontSize: "14px", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "10px 14px", outline: "none" }} />
-          </div>
+      {!documentId && (
+        <div
+          style={{
+            padding: '12px 16px',
+            borderRadius: '14px',
+            backgroundColor: 'var(--status-pending-bg)',
+            border: '1px solid var(--status-pending-border)',
+            fontSize: '13.5px',
+          }}
+        >
+          Upload and analyze a document on the Home screen first to generate a tailored draft from these templates.
         </div>
+      )}
 
-        {/* Template cards */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", marginBottom: "32px" }}>
-          {TEMPLATES.map(t => (
-            <button
+      {/* Optional Party Details */}
+      <Card padding="md">
+        <div style={{ fontSize: '14px', fontWeight: 700, marginBottom: '12px' }}>
+          Party Details (Optional)
+        </div>
+        <div className="grid-cards-2">
+          <Input
+            label="Full Name"
+            value={userName}
+            onChange={(e) => setUserName(e.target.value)}
+            placeholder="e.g. Aarav Kulkarni"
+          />
+          <Input
+            label="Postal Address"
+            value={userAddress}
+            onChange={(e) => setUserAddress(e.target.value)}
+            placeholder="e.g. Pune, Maharashtra"
+          />
+        </div>
+      </Card>
+
+      {/* Template Grid */}
+      <div className="grid-cards-2">
+        {TEMPLATES.map((t) => {
+          const isSelected = selectedTemplate === t.id;
+          const disabled = generating || loading || !analysis;
+          return (
+            <Card
               key={t.id}
-              onClick={() => generateDocument(t.id)}
-              disabled={generating || loading}
+              interactive={!disabled}
+              padding="md"
               style={{
-                background: selectedTemplate === t.id ? t.bg : "white",
-                border: `2px solid ${selectedTemplate === t.id ? t.color : "#f3f4f6"}`,
-                borderRadius: "16px",
-                padding: "24px 20px",
-                textAlign: "left",
-                cursor: generating ? "not-allowed" : "pointer",
-                transition: "all 0.2s",
-                opacity: generating && selectedTemplate !== t.id ? 0.5 : 1,
+                borderColor: isSelected ? 'var(--text-primary)' : 'var(--border-default)',
+                opacity: generating && !isSelected ? 0.55 : 1,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '14px',
               }}
             >
-              <div style={{ fontSize: "32px", marginBottom: "12px" }}>{t.icon}</div>
-              <div style={{ fontSize: "15px", fontWeight: 700, color: "#1f2937", marginBottom: "6px" }}>{t.title}</div>
-              <div style={{ fontSize: "12px", color: "#6b7280", lineHeight: 1.5 }}>{t.description}</div>
-              {selectedTemplate === t.id && generating && (
-                <div style={{ marginTop: "10px", fontSize: "12px", color: t.color, fontWeight: 600 }}>⏳ Generating...</div>
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* Generated document */}
-        {generatedDoc && (
-          <div style={{ background: "white", borderRadius: "16px", border: "1px solid #f3f4f6", overflow: "hidden" }}>
-            <div style={{ padding: "16px 24px", borderBottom: "1px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <div style={{ fontWeight: 700, fontSize: "15px", color: "#1f2937" }}>
-                {TEMPLATES.find(t => t.id === selectedTemplate)?.icon} Generated Document
-              </div>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  onClick={copyDoc}
-                  style={{ background: copied ? "#22c55e" : "#f9fafb", color: copied ? "white" : "#374151", border: "1px solid #e5e7eb", borderRadius: "8px", padding: "8px 14px", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    marginBottom: '6px',
+                  }}
                 >
-                  {copied ? "✓ Copied" : "📋 Copy"}
-                </button>
-                <button onClick={downloadDoc} style={{ background: "#7c3aed", color: "white", border: "none", borderRadius: "8px", padding: "8px 14px", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>⬇️ Download</button>
+                  <div style={{ fontWeight: 700, fontSize: '15.5px' }}>{t.title}</div>
+                  <StatusChip tone="onHold" label={t.category} size="sm" />
+                </div>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.55, marginBottom: '10px' }}>
+                  {t.description}
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {t.sections.map((sec) => (
+                    <span
+                      key={sec}
+                      style={{
+                        fontSize: '11.5px',
+                        padding: '2px 8px',
+                        borderRadius: 'var(--radius-pill)',
+                        backgroundColor: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-default)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      {sec}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                variant={isSelected ? 'primary' : 'outline'}
+                size="sm"
+                loading={isSelected && generating}
+                disabled={disabled}
+                onClick={() => generateDocument(t.id)}
+              >
+                {isSelected && generating ? 'Drafting Folio…' : `Generate ${t.title}`}
+              </Button>
+            </Card>
+          );
+        })}
+      </div>
+
+      {loading && <StateView variant="loading" title="Loading analysis context…" />}
+
+      {generatedDoc && (
+        <Card padding="none" style={{ overflow: 'hidden', boxShadow: 'var(--shadow-sm)' }}>
+          {/* Toolbar */}
+          <div
+            style={{
+              padding: '14px 18px',
+              borderBottom: '1px solid var(--border-default)',
+              backgroundColor: 'var(--bg-canvas)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, fontSize: '15px' }}>
+                {activeTemplateMeta?.title || 'Generated Draft'}
+              </div>
+              <div className="tabular-nums" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                {wordCount} words · Plain-text legal folio
               </div>
             </div>
-            <div style={{ padding: "24px", fontFamily: "'Courier New', Courier, monospace", fontSize: "13px", lineHeight: 2, color: "#1f2937", whiteSpace: "pre-wrap", maxHeight: "600px", overflowY: "auto", background: "#fafafa" }}>
-              {generatedDoc}
-            </div>
-            <div style={{ padding: "16px 24px", background: "#fff7ed", borderTop: "1px solid #fed7aa" }}>
-              <div style={{ fontSize: "12px", color: "#92400e" }}>
-                ⚠️ <strong>Disclaimer:</strong> This is an AI-generated draft for reference only. Always have a qualified lawyer review before submitting to any court or authority.
-              </div>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Button
+                variant={copied ? 'primary' : 'outline'}
+                size="sm"
+                onClick={copyDoc}
+                leftIcon={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => window.print()}>
+                Print Draft
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={downloadDoc}
+                leftIcon={<DownloadIcon size={14} />}
+              >
+                Download .txt
+              </Button>
             </div>
           </div>
-        )}
-      </div>
+
+          {/* Paper Folio Sheet */}
+          <div style={{ padding: '24px', backgroundColor: 'var(--bg-subtle)' }}>
+            <div
+              style={{
+                maxWidth: '760px',
+                margin: '0 auto',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid var(--border-default)',
+                borderRadius: '12px',
+                padding: '28px',
+                boxShadow: 'var(--shadow-sm)',
+              }}
+            >
+              <div
+                style={{
+                  paddingBottom: '14px',
+                  marginBottom: '18px',
+                  borderBottom: '2px solid var(--text-primary)',
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span className="font-display" style={{ fontSize: '20px' }}>
+                  {activeTemplateMeta?.title || 'Legal Draft'}
+                </span>
+                <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Draft for Advocate Review
+                </span>
+              </div>
+
+              <pre
+                className="wrap-anywhere"
+                style={{
+                  margin: 0,
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '13px',
+                  lineHeight: 1.85,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
+                {generatedDoc}
+              </pre>
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '12px 18px',
+              backgroundColor: 'var(--status-pending-bg)',
+              borderTop: '1px solid var(--status-pending-border)',
+              fontSize: '12.5px',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <strong>Disclaimer:</strong> This is an AI-generated draft for reference only. Have a qualified advocate review it before submitting to any court or authority.
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

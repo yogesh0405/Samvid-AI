@@ -1,9 +1,10 @@
 /**
- * Samvid AI - Translation Panel
+ * Samvid AI — Translation Panel
  * Language selector UI and translated content display.
  */
 import React from 'react';
 import { SUPPORTED_LANGUAGES, LanguageCode, TranslatedContent } from '../../types';
+import { Card, StateView, StatusChip } from '../ui';
 
 interface TranslationPanelProps {
   documentId: string | null;
@@ -24,76 +25,75 @@ const TranslationPanel: React.FC<TranslationPanelProps> = ({
 }) => {
   if (!documentId) return null;
 
+  const activeLangMeta = SUPPORTED_LANGUAGES.find((l) => l.code === activeLanguage);
+
   return (
-    <div style={{
-      background: 'white',
-      borderRadius: '16px',
-      border: '1px solid #f3f4f6',
-      overflow: 'hidden',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    }}>
-      <div style={{
-        padding: '16px 20px',
-        borderBottom: '1px solid #f3f4f6',
-        background: '#fafafa',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-      }}>
-        <span style={{ fontSize: '20px' }}>🌐</span>
-        <div>
-          <div style={{
-            fontFamily: "'Sora', sans-serif",
-            fontWeight: 700,
-            fontSize: '16px',
-            color: '#1f2937',
-          }}>
-            Translate Analysis
-          </div>
-          <div style={{ fontSize: '13px', color: '#6b7280' }}>
-            View the summary in your preferred Indian language
-          </div>
+    <Card padding="none" style={{ overflow: 'hidden' }}>
+      <div
+        style={{
+          padding: '16px 20px',
+          borderBottom: '1px solid var(--border-default)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <h3
+            style={{
+              fontFamily: 'var(--font-sans)',
+              fontWeight: 700,
+              fontSize: '15.5px',
+              color: 'var(--text-primary)',
+            }}
+          >
+            Translate Summary
+          </h3>
+          <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            11 supported Indian languages
+          </p>
         </div>
+
+        {activeLangMeta && (
+          <StatusChip tone="active" label={activeLangMeta.name} size="sm" />
+        )}
       </div>
 
       <div style={{ padding: '16px 20px' }}>
-        {/* Language grid */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-          gap: '8px',
-          marginBottom: '20px',
-        }}>
-          {SUPPORTED_LANGUAGES.map(lang => {
+        <div className="grid-languages" style={{ marginBottom: '16px' }}>
+          {SUPPORTED_LANGUAGES.map((lang) => {
             const isActive = activeLanguage === lang.code;
             return (
               <button
                 key={lang.code}
+                type="button"
                 onClick={() => onLanguageSelect(lang.code)}
                 disabled={isLoading}
+                aria-pressed={isActive}
                 style={{
-                  padding: '10px 8px',
-                  borderRadius: '10px',
-                  border: `2px solid ${isActive ? '#7c3aed' : '#e5e7eb'}`,
-                  background: isActive ? '#faf5ff' : 'white',
+                  minHeight: '50px',
+                  padding: '8px 10px',
+                  borderRadius: '12px',
+                  border: `1px solid ${isActive ? 'var(--text-primary)' : 'var(--border-default)'}`,
+                  backgroundColor: isActive ? 'var(--text-primary)' : 'var(--bg-surface)',
+                  color: isActive ? 'var(--text-on-dark)' : 'var(--text-primary)',
                   cursor: isLoading ? 'not-allowed' : 'pointer',
-                  textAlign: 'center' as const,
-                  transition: 'all 0.15s ease',
-                  opacity: isLoading && !isActive ? 0.6 : 1,
+                  textAlign: 'center',
+                  transition: 'all var(--transition-fast)',
+                  opacity: isLoading && !isActive ? 0.55 : 1,
                 }}
               >
-                <div style={{
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  color: isActive ? '#7c3aed' : '#374151',
-                  marginBottom: '2px',
-                }}>
+                <div style={{ fontSize: '13.5px', fontWeight: 700, lineHeight: 1.2 }}>
                   {lang.nativeName}
                 </div>
-                <div style={{
-                  fontSize: '11px',
-                  color: isActive ? '#a855f7' : '#9ca3af',
-                }}>
+                <div
+                  style={{
+                    fontSize: '11px',
+                    color: isActive ? 'rgba(249, 247, 242, 0.78)' : 'var(--text-secondary)',
+                    marginTop: '2px',
+                  }}
+                >
                   {lang.name}
                 </div>
               </button>
@@ -101,129 +101,101 @@ const TranslationPanel: React.FC<TranslationPanelProps> = ({
           })}
         </div>
 
-        {/* Loading state */}
         {isLoading && (
-          <div style={{
-            textAlign: 'center' as const,
-            padding: '32px',
-            color: '#7c3aed',
-          }}>
-            <div style={{
-              display: 'inline-block',
-              width: '32px',
-              height: '32px',
-              border: '3px solid #ede9fe',
-              borderTopColor: '#7c3aed',
-              borderRadius: '50%',
-              animation: 'spin 0.8s linear infinite',
-              marginBottom: '12px',
-            }} />
-            <div style={{ fontSize: '14px', fontWeight: 600 }}>
-              Translating your document...
-            </div>
-          </div>
+          <StateView
+            variant="loading"
+            title="Translating document…"
+            description="Preparing your plain-language summary and action items."
+          />
         )}
 
-        {/* Error */}
         {error && !isLoading && (
-          <div style={{
-            padding: '12px 16px',
-            background: '#fef2f2',
-            border: '1px solid #fca5a5',
-            borderRadius: '10px',
-            color: '#991b1b',
-            fontSize: '14px',
-          }}>
-            ⚠️ {error}
-          </div>
+          <StateView variant="error" title="Translation unavailable" description={error} />
         )}
 
-        {/* Translated content */}
         {translatedContent && !isLoading && activeLanguage !== 'en' && (
-          <div>
-            <div style={{
-              padding: '14px 16px',
-              background: '#faf5ff',
-              borderRadius: '12px',
-              border: '1px solid #ddd6fe',
-              marginBottom: '16px',
-            }}>
-              <div style={{
-                fontFamily: "'Sora', sans-serif",
-                fontWeight: 700,
-                color: '#5b21b6',
-                fontSize: '14px',
-                marginBottom: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-              }}>
-                🌐 {SUPPORTED_LANGUAGES.find(l => l.code === activeLanguage)?.name} Translation
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div
+              style={{
+                padding: '14px 16px',
+                backgroundColor: 'var(--bg-canvas)',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid var(--border-default)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--text-secondary)',
+                  marginBottom: '6px',
+                }}
+              >
+                {activeLangMeta?.name} Summary
               </div>
-              <div style={{
-                fontSize: '15px',
-                lineHeight: 1.8,
-                color: '#374151',
-                whiteSpace: 'pre-wrap' as const,
-              }}>
+              <div
+                className="wrap-anywhere"
+                style={{
+                  fontSize: '14px',
+                  lineHeight: 1.7,
+                  color: 'var(--text-primary)',
+                  whiteSpace: 'pre-wrap',
+                }}
+              >
                 {translatedContent.plain_language_summary}
               </div>
             </div>
 
             {translatedContent.actions_to_take_translated?.length > 0 && (
               <div>
-                <div style={{
-                  fontFamily: "'Sora', sans-serif",
-                  fontWeight: 700,
-                  fontSize: '14px',
-                  color: '#1f2937',
-                  marginBottom: '10px',
-                }}>
+                <div
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)',
+                    marginBottom: '8px',
+                  }}
+                >
                   Actions to Take
                 </div>
-                {translatedContent.actions_to_take_translated.map((action: any, i: number) => (
-                  <div key={i} style={{
-                    padding: '10px 14px',
-                    background: '#f9fafb',
-                    borderRadius: '8px',
-                    marginBottom: '8px',
-                    fontSize: '14px',
-                    color: '#374151',
-                    display: 'flex',
-                    gap: '10px',
-                    alignItems: 'flex-start',
-                  }}>
-                    <span style={{
-                      background: '#7c3aed',
-                      color: 'white',
-                      borderRadius: '50%',
-                      width: '22px',
-                      height: '22px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      flexShrink: 0,
-                    }}>
-                      {i + 1}
-                    </span>
-                    {action.action}
-                  </div>
-                ))}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {translatedContent.actions_to_take_translated.map((action, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        padding: '10px 12px',
+                        backgroundColor: 'var(--bg-canvas)',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--border-default)',
+                        fontSize: '13.5px',
+                        color: 'var(--text-primary)',
+                        display: 'flex',
+                        gap: '10px',
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <span
+                        className="tabular-nums"
+                        style={{
+                          fontWeight: 700,
+                          color: 'var(--text-secondary)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {i + 1}.
+                      </span>
+                      <span className="wrap-anywhere">{action.action}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
         )}
       </div>
-
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
-    </div>
+    </Card>
   );
 };
 

@@ -1,10 +1,20 @@
 /**
- * Samvid AI - Voice Explanation Panel
+ * Samvid AI — Voice Explanation Panel
  * Generates and plays audio explanations via AWS Polly.
  */
 import React, { useRef, useState, useEffect } from 'react';
 import { SUPPORTED_LANGUAGES, LanguageCode, VoiceRecord } from '../../types';
 import { formatDuration } from '../../utils';
+import {
+  Button,
+  Card,
+  DownloadIcon,
+  PauseIcon,
+  PlayIcon,
+  Select,
+  StateView,
+  VolumeIcon,
+} from '../ui';
 
 interface VoicePanelProps {
   documentId: string | null;
@@ -27,13 +37,16 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [selectedLang, setSelectedLang] = useState<LanguageCode>(activeLanguage);
+  const [selectedLang, setSelectedLang] = useState<LanguageCode>(
+    ['en', 'hi', 'mr'].includes(activeLanguage) ? activeLanguage : 'en'
+  );
 
   useEffect(() => {
-    setSelectedLang(activeLanguage);
+    if (['en', 'hi', 'mr'].includes(activeLanguage)) {
+      setSelectedLang(activeLanguage);
+    }
   }, [activeLanguage]);
 
-  // Reset player when voice record changes
   useEffect(() => {
     setIsPlaying(false);
     setCurrentTime(0);
@@ -76,136 +89,75 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
   if (!documentId) return null;
 
   return (
-    <div style={{
-      background: 'white',
-      borderRadius: '16px',
-      border: '1px solid #f3f4f6',
-      overflow: 'hidden',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-    }}>
-      {/* Header */}
-      <div style={{
-        padding: '16px 20px',
-        borderBottom: '1px solid #f3f4f6',
-        background: '#fafafa',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-      }}>
-        <span style={{ fontSize: '20px' }}>🎧</span>
-        <div>
-          <div style={{
-            fontFamily: "'Sora', sans-serif",
+    <Card padding="none" style={{ overflow: 'hidden' }}>
+      <div
+        style={{
+          padding: '16px 20px',
+          borderBottom: '1px solid var(--border-default)',
+        }}
+      >
+        <h3
+          style={{
+            fontFamily: 'var(--font-sans)',
             fontWeight: 700,
-            fontSize: '16px',
-            color: '#1f2937',
-          }}>
-            Voice Explanation
-          </div>
-          <div style={{ fontSize: '13px', color: '#6b7280' }}>
-            Listen to an audio summary of your document
-          </div>
-        </div>
+            fontSize: '15.5px',
+            color: 'var(--text-primary)',
+          }}
+        >
+          Voice Explanation
+        </h3>
+        <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          Listen to an audio summary in English, Hindi, or Marathi
+        </p>
       </div>
 
       <div style={{ padding: '16px 20px' }}>
-        {/* Language + generate */}
-        <div style={{
-          display: 'flex',
-          gap: '10px',
-          alignItems: 'center',
-          marginBottom: '20px',
-          flexWrap: 'wrap' as const,
-        }}>
-          <select
-            value={selectedLang}
-            onChange={e => setSelectedLang(e.target.value as LanguageCode)}
-            disabled={isLoading}
-            style={{
-              flex: 1,
-              minWidth: '160px',
-              padding: '10px 12px',
-              borderRadius: '10px',
-              border: '1.5px solid #e5e7eb',
-              fontSize: '14px',
-              color: '#374151',
-              background: 'white',
-              fontFamily: 'inherit',
-              cursor: 'pointer',
-            }}
-          >
-           {SUPPORTED_LANGUAGES
-  .filter(l => ['en', 'hi', 'mr'].includes(l.code))
-  .map(l => (
-    <option key={l.code} value={l.code}>
-      {l.nativeName} ({l.name})
-    </option>
-  ))
-}
-          </select>
+        <div
+          style={{
+            display: 'flex',
+            gap: '10px',
+            alignItems: 'stretch',
+            marginBottom: '16px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ flex: '1 1 150px' }}>
+            <Select
+              aria-label="Audio language"
+              value={selectedLang}
+              onChange={(e) => setSelectedLang(e.target.value as LanguageCode)}
+              disabled={isLoading}
+            >
+              {SUPPORTED_LANGUAGES.filter((l) => ['en', 'hi', 'mr'].includes(l.code)).map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.nativeName} ({l.name})
+                </option>
+              ))}
+            </Select>
+          </div>
 
-          <button
+          <Button
+            variant="primary"
+            loading={isLoading}
             onClick={() => onGenerate(selectedLang)}
-            disabled={isLoading}
-            style={{
-              padding: '10px 20px',
-              background: isLoading ? '#e5e7eb' : 'linear-gradient(135deg, #7c3aed, #a855f7)',
-              color: isLoading ? '#9ca3af' : 'white',
-              border: 'none',
-              borderRadius: '10px',
-              fontSize: '14px',
-              fontWeight: 700,
-              fontFamily: "'Sora', sans-serif",
-              cursor: isLoading ? 'not-allowed' : 'pointer',
-              whiteSpace: 'nowrap' as const,
-              transition: 'all 0.15s ease',
-            }}
+            leftIcon={!isLoading ? <VolumeIcon size={16} /> : undefined}
           >
-            {isLoading ? '⏳ Generating...' : '🎙️ Generate Audio'}
-          </button>
+            {isLoading ? 'Generating…' : 'Generate Audio'}
+          </Button>
         </div>
 
-        {/* Loading */}
         {isLoading && (
-          <div style={{
-            textAlign: 'center' as const,
-            padding: '24px',
-            color: '#7c3aed',
-          }}>
-            <div style={{
-              display: 'inline-block',
-              width: '32px',
-              height: '32px',
-              border: '3px solid #ede9fe',
-              borderTopColor: '#7c3aed',
-              borderRadius: '50%',
-              animation: 'spin 0.8s linear infinite',
-              marginBottom: '12px',
-            }} />
-            <div style={{ fontSize: '14px', fontWeight: 600 }}>
-              Generating audio...
-            </div>
-            <div style={{ fontSize: '13px', color: '#9ca3af', marginTop: '4px' }}>
-              This may take up to 30 seconds
-            </div>
-          </div>
+          <StateView
+            variant="loading"
+            title="Generating audio…"
+            description="Synthesizing voice explanation. This may take up to 30 seconds."
+          />
         )}
 
-        {/* Error */}
         {error && !isLoading && (
-          <div style={{
-            padding: '12px 16px',
-            background: '#fef2f2',
-            border: '1px solid #fca5a5',
-            borderRadius: '10px',
-            color: '#991b1b',
-            fontSize: '14px',
-          }}>
-            ⚠️ {error}
-          </div>
+          <StateView variant="error" title="Voice generation failed" description={error} />
         )}
 
-        {/* Audio player */}
         {voiceRecord && !isLoading && (
           <div>
             <audio
@@ -217,51 +169,48 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
               style={{ display: 'none' }}
             />
 
-            {/* Player UI */}
-            <div style={{
-              background: 'linear-gradient(135deg, #4c1d95, #6d28d9)',
-              borderRadius: '14px',
-              padding: '20px',
-              color: 'white',
-            }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '14px',
-                marginBottom: '16px',
-              }}>
-                {/* Play/Pause button */}
+            <div
+              style={{
+                backgroundColor: 'var(--text-primary)',
+                borderRadius: '16px',
+                padding: '16px',
+                color: 'var(--text-on-dark)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  marginBottom: '14px',
+                }}
+              >
                 <button
+                  type="button"
                   onClick={handlePlay}
+                  aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
                   style={{
-                    width: '52px',
-                    height: '52px',
+                    width: '44px',
+                    height: '44px',
                     borderRadius: '50%',
-                    background: 'rgba(255,255,255,0.2)',
-                    border: '2px solid rgba(255,255,255,0.3)',
-                    color: 'white',
-                    fontSize: '20px',
+                    backgroundColor: 'var(--accent-amber)',
+                    border: 'none',
+                    color: 'var(--text-primary)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    transition: 'all 0.15s ease',
                     flexShrink: 0,
                   }}
                 >
-                  {isPlaying ? '⏸' : '▶'}
+                  {isPlaying ? <PauseIcon size={17} /> : <PlayIcon size={17} />}
                 </button>
 
-                <div style={{ flex: 1 }}>
-                  <div style={{
-                    fontFamily: "'Sora', sans-serif",
-                    fontWeight: 700,
-                    fontSize: '15px',
-                    marginBottom: '2px',
-                  }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="truncate-1" style={{ fontWeight: 700, fontSize: '14.5px' }}>
                     {voiceRecord.language_name} Explanation
                   </div>
-                  <div style={{ fontSize: '13px', opacity: 0.75 }}>
+                  <div style={{ fontSize: '12px', opacity: 0.78, marginTop: '2px' }}>
                     Voice: {voiceRecord.voice_id}
                     {voiceRecord.duration_estimate_seconds && (
                       <span> · ~{formatDuration(voiceRecord.duration_estimate_seconds)}</span>
@@ -269,34 +218,32 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
                   </div>
                 </div>
 
-                {/* Download */}
                 <a
                   href={voiceRecord.audio_url}
                   download="samvid-explanation.mp3"
+                  aria-label="Download audio"
+                  title="Download audio"
                   style={{
-                    width: '36px',
-                    height: '36px',
+                    width: '38px',
+                    height: '38px',
                     borderRadius: '50%',
-                    background: 'rgba(255,255,255,0.15)',
-                    color: 'white',
+                    backgroundColor: 'rgba(249, 247, 242, 0.14)',
+                    color: 'var(--text-on-dark)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     textDecoration: 'none',
-                    fontSize: '16px',
-                    transition: 'background 0.15s ease',
                     flexShrink: 0,
                   }}
-                  title="Download audio"
                 >
-                  ⬇
+                  <DownloadIcon size={16} />
                 </a>
               </div>
 
-              {/* Progress bar */}
-              <div style={{ position: 'relative' }}>
+              <div>
                 <input
                   type="range"
+                  aria-label="Audio seek"
                   min={0}
                   max={duration || 100}
                   value={currentTime}
@@ -304,59 +251,59 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
                   style={{
                     width: '100%',
                     height: '4px',
-                    appearance: 'none' as any,
-                    background: `linear-gradient(to right, rgba(255,255,255,0.8) ${progressPercent}%, rgba(255,255,255,0.2) ${progressPercent}%)`,
-                    borderRadius: '9999px',
+                    appearance: 'none',
+                    background: `linear-gradient(to right, var(--accent-amber) ${progressPercent}%, rgba(249, 247, 242, 0.22) ${progressPercent}%)`,
+                    borderRadius: 'var(--radius-pill)',
                     outline: 'none',
                     cursor: 'pointer',
                   }}
                 />
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '11px',
-                  opacity: 0.7,
-                  marginTop: '6px',
-                }}>
+                <div
+                  className="tabular-nums"
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '11.5px',
+                    opacity: 0.75,
+                    marginTop: '6px',
+                  }}
+                >
                   <span>{formatTime(currentTime)}</span>
                   <span>{formatTime(duration)}</span>
                 </div>
               </div>
             </div>
 
-            <div style={{
-              marginTop: '12px',
-              fontSize: '12px',
-              color: '#9ca3af',
-              textAlign: 'center' as const,
-            }}>
-              Link expires in 1 hour
+            <div
+              style={{
+                marginTop: '8px',
+                fontSize: '11.5px',
+                color: 'var(--text-secondary)',
+                textAlign: 'center',
+              }}
+            >
+              Audio link expires in 1 hour
             </div>
           </div>
         )}
 
-        {/* Empty state */}
         {!voiceRecord && !isLoading && !error && (
-          <div style={{
-            textAlign: 'center' as const,
-            padding: '32px',
-            color: '#9ca3af',
-          }}>
-            <div style={{ fontSize: '40px', marginBottom: '10px' }}>🎧</div>
-            <div style={{ fontSize: '14px' }}>
-              Select a language and click "Generate Audio" to hear your document explained
-            </div>
+          <div
+            style={{
+              padding: '14px',
+              borderRadius: '12px',
+              backgroundColor: 'var(--bg-canvas)',
+              border: '1px solid var(--border-default)',
+              fontSize: '13px',
+              color: 'var(--text-secondary)',
+              lineHeight: 1.5,
+            }}
+          >
+            Select a language above and click <strong>Generate Audio</strong> to play or download a spoken summary.
           </div>
         )}
       </div>
-
-      <style>{`
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-      `}</style>
-    </div>
+    </Card>
   );
 };
 

@@ -1,11 +1,27 @@
 /**
- * Samvid AI - Tools Page
- * Checklist, Dictionary, and Report in one dedicated page.
+ * Samvid AI — Document Tools Page
+ * Checklist, Legal Dictionary, and Save & Share Report.
  */
-import React, { useState, useEffect } from "react";
-import axios from "axios";
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  Button,
+  Card,
+  CheckIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  FilterChip,
+  SearchBar,
+  ShareIcon,
+  StateView,
+  StatusChip,
+  StatusTone,
+} from '../components/ui';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001/api/v1";
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1';
 
 interface ToolsPageProps {
   documentId: string;
@@ -13,101 +29,242 @@ interface ToolsPageProps {
   onBack: () => void;
 }
 
-const PRIORITY_COLORS: Record<string, { bg: string; text: string }> = {
-  high: { bg: "#fef2f2", text: "#ef4444" },
-  medium: { bg: "#fffbeb", text: "#f59e0b" },
-  low: { bg: "#f0fdf4", text: "#22c55e" },
+const PRIORITY_TONE: Record<string, { tone: StatusTone; label: string }> = {
+  high: { tone: 'critical', label: 'High' },
+  medium: { tone: 'pending', label: 'Medium' },
+  low: { tone: 'closed', label: 'Low' },
 };
 
-const CATEGORIES = ["Immediate", "Before Signing", "Future Reminders", "Questions to Ask"];
+const CATEGORIES = ['Immediate', 'Before Signing', 'Future Reminders', 'Questions to Ask'];
 
 // ── Checklist ──────────────────────────────────────────────────────────────
 const ChecklistSection: React.FC<{ documentId: string }> = ({ documentId }) => {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const [generatedAt, setGeneratedAt] = useState("");
 
   const fetchChecklist = async () => {
+    if (!documentId) return;
     setLoading(true);
     try {
       const res = await axios.get(`${BASE_URL}/documents/${documentId}/checklist`);
       setItems(res.data.data?.items || []);
-      setGeneratedAt(res.data.data?.generatedAt || "");
-    } catch {} finally { setLoading(false); }
+    } catch {
+      // handled gracefully by empty state
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { fetchChecklist(); }, [documentId]);
+  useEffect(() => {
+    fetchChecklist();
+  }, [documentId]);
 
   const generate = async () => {
+    if (!documentId) return;
     setGenerating(true);
     try {
       const res = await axios.post(`${BASE_URL}/documents/${documentId}/checklist/generate`);
       setItems(res.data.data?.items || []);
-      setGeneratedAt(res.data.data?.generatedAt || "");
-    } catch {} finally { setGenerating(false); }
+    } catch {
+      // keep existing items
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const toggle = async (itemId: string, completed: boolean) => {
-    setItems(prev => prev.map(i => i.itemId === itemId ? { ...i, completed } : i));
-    try { await axios.patch(`${BASE_URL}/documents/${documentId}/checklist/${itemId}`, { completed }); } catch {}
+    setItems((prev) => prev.map((i) => (i.itemId === itemId ? { ...i, completed } : i)));
+    if (!documentId) return;
+    try {
+      await axios.patch(`${BASE_URL}/documents/${documentId}/checklist/${itemId}`, { completed });
+    } catch {
+      // optimistic UI preserved
+    }
   };
 
-  const done = items.filter(i => i.completed).length;
+  const done = items.filter((i) => i.completed).length;
 
   return (
-    <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 700, color: "#1f2937" }}>✅ Action Checklist</h2>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#6b7280" }}>Personalized steps based on your document</p>
+          <h2 style={{ fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: '18px' }}>
+            Action Checklist
+          </h2>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+            Personalized steps derived from your uploaded document
+          </p>
         </div>
-        <button onClick={generate} disabled={generating} style={{ background: "#22c55e", color: "white", border: "none", borderRadius: "10px", padding: "10px 20px", fontSize: "14px", fontWeight: 600, cursor: "pointer", opacity: generating ? 0.7 : 1 }}>
-          {generating ? "⏳ Generating..." : items.length > 0 ? "🔄 Regenerate" : "✨ Generate Checklist"}
-        </button>
+
+        <Button
+          variant="primary"
+          size="sm"
+          loading={generating}
+          disabled={!documentId || generating}
+          onClick={generate}
+        >
+          {generating
+            ? 'Generating…'
+            : items.length > 0
+            ? 'Regenerate Checklist'
+            : 'Generate Checklist'}
+        </Button>
       </div>
+
       {items.length > 0 && (
-        <div style={{ background: "white", borderRadius: "12px", border: "1px solid #f3f4f6", padding: "16px 20px", marginBottom: "20px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-            <span style={{ fontSize: "13px", color: "#4b5563", fontWeight: 600 }}>{done} of {items.length} completed</span>
-            <span style={{ fontSize: "13px", color: "#9ca3af" }}>{Math.round((done / items.length) * 100)}%</span>
+        <Card padding="md">
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <span style={{ fontSize: '13px', color: 'var(--text-primary)', fontWeight: 600 }}>
+              {done} of {items.length} completed
+            </span>
+            <span
+              className="tabular-nums"
+              style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 700 }}
+            >
+              {Math.round((done / items.length) * 100)}%
+            </span>
           </div>
-          <div style={{ height: "8px", background: "#f3f4f6", borderRadius: "9999px", overflow: "hidden" }}>
-            <div style={{ height: "100%", background: "#22c55e", borderRadius: "9999px", width: `${(done / items.length) * 100}%`, transition: "width 0.5s ease" }} />
+          <div
+            style={{
+              height: '6px',
+              backgroundColor: 'var(--bg-subtle)',
+              borderRadius: 'var(--radius-pill)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                height: '100%',
+                backgroundColor: 'var(--status-closed)',
+                borderRadius: 'var(--radius-pill)',
+                width: `${(done / items.length) * 100}%`,
+                transition: 'width 0.35s ease',
+              }}
+            />
           </div>
-        </div>
+        </Card>
       )}
+
+      {loading && (
+        <StateView variant="loading" title="Loading checklist…" />
+      )}
+
       {items.length === 0 && !loading && (
-        <div style={{ textAlign: "center" as const, padding: "60px", color: "#9ca3af", background: "white", borderRadius: "16px", border: "1px solid #f3f4f6" }}>
-          <div style={{ fontSize: "48px", marginBottom: "12px" }}>📋</div>
-          <div style={{ fontSize: "16px", fontWeight: 600, color: "#4b5563", marginBottom: "6px" }}>No checklist yet</div>
-          <div style={{ fontSize: "14px" }}>Click Generate Checklist to create your action plan</div>
-        </div>
+        <StateView
+          variant="empty"
+          title={documentId ? 'No checklist generated yet' : 'Upload a document to generate a checklist'}
+          description={
+            documentId
+              ? 'Click "Generate Checklist" above to build your action items.'
+              : 'Once a document is analyzed, your personalized action plan will appear here.'
+          }
+        />
       )}
-      {CATEGORIES.map(cat => {
-        const catItems = items.filter(i => i.category === cat);
+
+      {CATEGORIES.map((cat) => {
+        const catItems = items.filter((i) => i.category === cat);
         if (!catItems.length) return null;
+
         return (
-          <div key={cat} style={{ marginBottom: "24px" }}>
-            <div style={{ fontSize: "12px", fontWeight: 700, color: "#9ca3af", textTransform: "uppercase" as const, letterSpacing: "0.08em", marginBottom: "10px" }}>{cat}</div>
-            <div style={{ display: "flex", flexDirection: "column" as const, gap: "8px" }}>
-              {catItems.map(item => {
-                const pc = PRIORITY_COLORS[item.priority] || PRIORITY_COLORS.medium;
+          <div key={cat}>
+            <div
+              style={{
+                fontSize: '11.5px',
+                fontWeight: 700,
+                color: 'var(--text-secondary)',
+                textTransform: 'uppercase',
+                letterSpacing: '0.07em',
+                marginBottom: '10px',
+              }}
+            >
+              {cat}
+            </div>
+            <Card padding="none" style={{ overflow: 'hidden' }}>
+              {catItems.map((item, idx) => {
+                const p = PRIORITY_TONE[item.priority] || PRIORITY_TONE.medium;
                 return (
-                  <div key={item.itemId} style={{ display: "flex", gap: "14px", padding: "14px 18px", background: "white", border: "1px solid #f3f4f6", borderRadius: "12px", opacity: item.completed ? 0.55 : 1 }}>
-                    <input type="checkbox" checked={item.completed} onChange={e => toggle(item.itemId, e.target.checked)} style={{ marginTop: "2px", width: "18px", height: "18px", cursor: "pointer", accentColor: "#22c55e", flexShrink: 0 }} />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" as const, marginBottom: "4px" }}>
-                        <span style={{ fontSize: "15px", fontWeight: 600, color: item.completed ? "#9ca3af" : "#1f2937", textDecoration: item.completed ? "line-through" : "none" }}>{item.title}</span>
-                        <span style={{ fontSize: "11px", padding: "2px 10px", borderRadius: "9999px", fontWeight: 600, background: pc.bg, color: pc.text }}>{item.priority}</span>
+                  <label
+                    key={item.itemId}
+                    style={{
+                      display: 'flex',
+                      gap: '14px',
+                      padding: '14px 18px',
+                      borderBottom:
+                        idx < catItems.length - 1 ? '1px solid var(--border-default)' : 'none',
+                      opacity: item.completed ? 0.58 : 1,
+                      cursor: 'pointer',
+                      alignItems: 'flex-start',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(item.completed)}
+                      onChange={(e) => toggle(item.itemId, e.target.checked)}
+                      style={{
+                        marginTop: '3px',
+                        width: '18px',
+                        height: '18px',
+                        cursor: 'pointer',
+                        accentColor: 'var(--text-primary)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          flexWrap: 'wrap',
+                          marginBottom: '4px',
+                        }}
+                      >
+                        <span
+                          className="wrap-anywhere"
+                          style={{
+                            fontSize: '14.5px',
+                            fontWeight: 700,
+                            color: 'var(--text-primary)',
+                            textDecoration: item.completed ? 'line-through' : 'none',
+                          }}
+                        >
+                          {item.title}
+                        </span>
+                        <StatusChip tone={p.tone} label={p.label} size="sm" />
                       </div>
-                      <div style={{ fontSize: "13px", color: "#6b7280", lineHeight: 1.6 }}>{item.description}</div>
-                      {item.dueDate && <div style={{ fontSize: "12px", color: "#d97706", marginTop: "4px", fontWeight: 600 }}>📅 Due: {item.dueDate}</div>}
+                      <div
+                        className="wrap-anywhere"
+                        style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.55 }}
+                      >
+                        {item.description}
+                      </div>
+                      {item.dueDate && (
+                        <div
+                          style={{
+                            fontSize: '12px',
+                            color: 'var(--text-primary)',
+                            marginTop: '6px',
+                            fontWeight: 600,
+                          }}
+                        >
+                          Due: {item.dueDate}
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  </label>
                 );
               })}
-            </div>
+            </Card>
           </div>
         );
       })}
@@ -118,71 +275,215 @@ const ChecklistSection: React.FC<{ documentId: string }> = ({ documentId }) => {
 // ── Dictionary ─────────────────────────────────────────────────────────────
 const DictionarySection: React.FC<{ documentId: string }> = ({ documentId }) => {
   const [terms, setTerms] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(Boolean(documentId));
+  const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
-    axios.get(`${BASE_URL}/documents/${documentId}/dictionary`)
-      .then(res => setTerms(res.data.data?.terms || []))
+    if (!documentId) {
+      setLoading(false);
+      return;
+    }
+    axios
+      .get(`${BASE_URL}/documents/${documentId}/dictionary`)
+      .then((res) => setTerms(res.data.data?.terms || []))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [documentId]);
 
-  const filtered = terms.filter(t => t.term.toLowerCase().includes(search.toLowerCase()) || t.simpleMeaning.toLowerCase().includes(search.toLowerCase()));
+  const filtered = terms.filter(
+    (t) =>
+      t.term.toLowerCase().includes(search.toLowerCase()) ||
+      t.simpleMeaning.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div>
-      <div style={{ marginBottom: "20px" }}>
-        <h2 style={{ margin: "0 0 4px", fontSize: "20px", fontWeight: 700, color: "#1f2937" }}>📖 Legal Dictionary</h2>
-        <p style={{ margin: 0, fontSize: "13px", color: "#6b7280" }}>Difficult legal terms from your document, explained simply</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <h2 style={{ fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: '18px' }}>
+          Legal Dictionary
+        </h2>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          Complex legal terms from your document explained in plain language
+        </p>
       </div>
+
       {terms.length > 0 && (
-        <div style={{ marginBottom: "20px" }}>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="🔍  Search legal terms..." style={{ width: "100%", fontSize: "14px", border: "1px solid #e5e7eb", borderRadius: "12px", padding: "12px 16px", outline: "none", boxSizing: "border-box" as const, background: "white" }} />
-        </div>
+        <SearchBar
+          value={search}
+          onChange={setSearch}
+          placeholder="Search legal terms…"
+          ariaLabel="Search legal dictionary"
+        />
       )}
-      {loading && <div style={{ textAlign: "center" as const, padding: "60px", color: "#9ca3af" }}>Loading legal terms...</div>}
+
+      {loading && <StateView variant="loading" title="Loading legal terms…" />}
+
       {!loading && terms.length === 0 && (
-        <div style={{ textAlign: "center" as const, padding: "60px", color: "#9ca3af", background: "white", borderRadius: "16px", border: "1px solid #f3f4f6" }}>
-          <div style={{ fontSize: "48px", marginBottom: "12px" }}>📚</div>
-          <div style={{ fontSize: "16px", fontWeight: 600, color: "#4b5563" }}>No legal terms detected</div>
-        </div>
+        <StateView
+          variant="empty"
+          title={documentId ? 'No legal terms detected' : 'Upload a document to extract terms'}
+          description={
+            documentId
+              ? 'No specialized legal terminology was extracted for this document.'
+              : 'Terms and plain-language definitions from your document will appear here.'
+          }
+        />
       )}
-      <div style={{ display: "flex", flexDirection: "column" as const, gap: "10px" }}>
-        {filtered.map((term, i) => (
-          <div key={i} style={{ background: "white", border: "1px solid #f3f4f6", borderRadius: "14px", overflow: "hidden" }}>
-            <button onClick={() => setExpanded(expanded === term.term ? null : term.term)} style={{ width: "100%", textAlign: "left" as const, padding: "16px 20px", background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "14px" }}>
-              <div style={{ width: "40px", height: "40px", background: "#f3e8ff", color: "#7c3aed", borderRadius: "10px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "16px", fontWeight: 700, flexShrink: 0 }}>{term.term.charAt(0)}</div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: "15px", color: "#1f2937" }}>{term.term}</div>
-                <div style={{ fontSize: "13px", color: "#6b7280", marginTop: "2px" }}>{term.simpleMeaning}</div>
-              </div>
-              <span style={{ color: "#d1d5db", flexShrink: 0 }}>{expanded === term.term ? "▲" : "▼"}</span>
-            </button>
-            {expanded === term.term && (
-              <div style={{ padding: "0 20px 16px 74px", display: "flex", flexDirection: "column" as const, gap: "10px" }}>
-                <div style={{ background: "#faf5ff", borderRadius: "10px", padding: "12px 16px" }}>
-                  <div style={{ fontSize: "11px", fontWeight: 700, color: "#7c3aed", marginBottom: "6px", textTransform: "uppercase" as const }}>Simple Meaning</div>
-                  <div style={{ fontSize: "14px", color: "#374151", lineHeight: 1.6 }}>{term.simpleMeaning}</div>
-                </div>
-                {term.contextualMeaning && (
-                  <div style={{ background: "#eff6ff", borderRadius: "10px", padding: "12px 16px" }}>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#1d4ed8", marginBottom: "6px", textTransform: "uppercase" as const }}>In Your Document</div>
-                    <div style={{ fontSize: "14px", color: "#374151", lineHeight: 1.6 }}>{term.contextualMeaning}</div>
+
+      {!loading && filtered.length > 0 && (
+        <Card padding="none" style={{ overflow: 'hidden' }}>
+          {filtered.map((term, i) => {
+            const isOpen = expanded === term.term;
+            return (
+              <div
+                key={term.term || i}
+                style={{
+                  borderBottom:
+                    i < filtered.length - 1 ? '1px solid var(--border-default)' : 'none',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setExpanded(isOpen ? null : term.term)}
+                  aria-expanded={isOpen}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '15px 18px',
+                    background: 'transparent',
+                    border: 'none',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '14px',
+                  }}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '14.5px', color: 'var(--text-primary)' }}>
+                      {term.term}
+                    </div>
+                    <div
+                      className="wrap-anywhere"
+                      style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}
+                    >
+                      {term.simpleMeaning}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      color: 'var(--text-secondary)',
+                      transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform var(--transition-fast)',
+                      display: 'inline-flex',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <ChevronDownIcon size={18} />
+                  </span>
+                </button>
+
+                {isOpen && (
+                  <div
+                    style={{
+                      padding: '0 18px 16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        backgroundColor: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-default)',
+                        borderRadius: '12px',
+                        padding: '12px 14px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          color: 'var(--text-secondary)',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em',
+                          marginBottom: '4px',
+                        }}
+                      >
+                        Simple Meaning
+                      </div>
+                      <div style={{ fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: 1.6 }}>
+                        {term.simpleMeaning}
+                      </div>
+                    </div>
+
+                    {term.contextualMeaning && (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--status-active-bg)',
+                          border: '1px solid var(--status-active-border)',
+                          borderRadius: '12px',
+                          padding: '12px 14px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            color: 'var(--text-primary)',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            marginBottom: '4px',
+                          }}
+                        >
+                          In Your Document
+                        </div>
+                        <div style={{ fontSize: '13.5px', color: 'var(--text-primary)', lineHeight: 1.6 }}>
+                          {term.contextualMeaning}
+                        </div>
+                      </div>
+                    )}
+
+                    {term.example && (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--bg-subtle)',
+                          borderRadius: '12px',
+                          padding: '12px 14px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            color: 'var(--text-secondary)',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            marginBottom: '4px',
+                          }}
+                        >
+                          Example
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '13.5px',
+                            color: 'var(--text-primary)',
+                            lineHeight: 1.6,
+                            fontStyle: 'italic',
+                          }}
+                        >
+                          {term.example}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
-                {term.example && (
-                  <div style={{ background: "#f9fafb", borderRadius: "10px", padding: "12px 16px" }}>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "#6b7280", marginBottom: "6px", textTransform: "uppercase" as const }}>Example</div>
-                    <div style={{ fontSize: "14px", color: "#374151", lineHeight: 1.6, fontStyle: "italic" }}>{term.example}</div>
-                  </div>
-                )}
               </div>
-            )}
-          </div>
-        ))}
-      </div>
+            );
+          })}
+        </Card>
+      )}
     </div>
   );
 };
@@ -191,26 +492,36 @@ const DictionarySection: React.FC<{ documentId: string }> = ({ documentId }) => 
 const ReportSection: React.FC<{ documentId: string }> = ({ documentId }) => {
   const [generating, setGenerating] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const [reportUrl, setReportUrl] = useState("");
-  const [shareUrl, setShareUrl] = useState("");
-  const [shareExpiry, setShareExpiry] = useState("");
+  const [reportUrl, setReportUrl] = useState('');
+  const [shareUrl, setShareUrl] = useState('');
+  const [shareExpiry, setShareExpiry] = useState('');
   const [copied, setCopied] = useState(false);
 
   const generate = async () => {
+    if (!documentId) return;
     setGenerating(true);
     try {
       const res = await axios.post(`${BASE_URL}/documents/${documentId}/report/generate`);
       setReportUrl(res.data.data.reportUrl);
-    } catch {} finally { setGenerating(false); }
+    } catch {
+      // ignore
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const share = async () => {
+    if (!documentId) return;
     setSharing(true);
     try {
       const res = await axios.post(`${BASE_URL}/documents/${documentId}/report/share`);
       setShareUrl(res.data.data.shareUrl);
       setShareExpiry(res.data.data.expiresAt);
-    } catch {} finally { setSharing(false); }
+    } catch {
+      // ignore
+    } finally {
+      setSharing(false);
+    }
   };
 
   const copy = async () => {
@@ -220,46 +531,149 @@ const ReportSection: React.FC<{ documentId: string }> = ({ documentId }) => {
   };
 
   return (
-    <div>
-      <div style={{ marginBottom: "28px" }}>
-        <h2 style={{ margin: "0 0 4px", fontSize: "20px", fontWeight: 700, color: "#1f2937" }}>📄 Save & Share Report</h2>
-        <p style={{ margin: 0, fontSize: "13px", color: "#6b7280" }}>Download your full analysis or share it securely</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <h2 style={{ fontFamily: 'var(--font-sans)', fontWeight: 700, fontSize: '18px' }}>
+          Save & Share Report
+        </h2>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          Download your full analysis or create a time-limited share link
+        </p>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "20px" }}>
-        <div style={{ background: "white", border: "1px solid #f3f4f6", borderRadius: "16px", padding: "24px" }}>
-          <div style={{ width: "48px", height: "48px", background: "#fff7ed", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", marginBottom: "16px" }}>📥</div>
-          <div style={{ fontWeight: 700, fontSize: "17px", color: "#1f2937", marginBottom: "6px" }}>Download Report</div>
-          <div style={{ fontSize: "13px", color: "#6b7280", lineHeight: 1.6, marginBottom: "20px" }}>Full HTML report with all analysis, risks, legal terms and checklist. Open in browser and save as PDF.</div>
-          <button onClick={generate} disabled={generating} style={{ width: "100%", background: "#f97316", color: "white", border: "none", borderRadius: "10px", padding: "12px", fontSize: "14px", fontWeight: 600, cursor: "pointer", opacity: generating ? 0.7 : 1 }}>
-            {generating ? "⏳ Generating..." : reportUrl ? "🔄 Regenerate" : "✨ Generate Report"}
-          </button>
-          {reportUrl && (
-            <div style={{ marginTop: "16px", padding: "14px", background: "#f0fdf4", borderRadius: "10px", border: "1px solid #bbf7d0" }}>
-              <div style={{ display: "flex", gap: "10px", alignItems: "center", marginBottom: "8px" }}>
-                <span style={{ flex: 1, fontSize: "12px", color: "#15803d" }}>✅ Report ready</span>
-                <button onClick={() => window.open(reportUrl, "_blank")} style={{ background: "#22c55e", color: "white", border: "none", borderRadius: "8px", padding: "8px 16px", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>Open ↗</button>
-              </div>
-              <div style={{ fontSize: "11px", color: "#6b7280" }}>💡 Press Ctrl+P or ⌘P to save as PDF</div>
+
+      <div className="grid-cards-2">
+        <Card padding="lg" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '16px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+              <DownloadIcon size={18} />
+              <div style={{ fontWeight: 700, fontSize: '16px' }}>Download Report</div>
             </div>
-          )}
-        </div>
-        <div style={{ background: "white", border: "1px solid #f3f4f6", borderRadius: "16px", padding: "24px" }}>
-          <div style={{ width: "48px", height: "48px", background: "#eff6ff", borderRadius: "12px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "24px", marginBottom: "16px" }}>🔗</div>
-          <div style={{ fontWeight: 700, fontSize: "17px", color: "#1f2937", marginBottom: "6px" }}>Share Report</div>
-          <div style={{ fontSize: "13px", color: "#6b7280", lineHeight: 1.6, marginBottom: "20px" }}>Create a secure link to share with a lawyer or family member. Expires in 7 days.</div>
-          <button onClick={share} disabled={sharing || !reportUrl} style={{ width: "100%", background: !reportUrl ? "#e5e7eb" : "#3b82f6", color: !reportUrl ? "#9ca3af" : "white", border: "none", borderRadius: "10px", padding: "12px", fontSize: "14px", fontWeight: 600, cursor: !reportUrl ? "not-allowed" : "pointer", opacity: sharing ? 0.7 : 1 }}>
-            {sharing ? "⏳ Creating..." : !reportUrl ? "Generate report first" : shareUrl ? "🔄 New Link" : "🔗 Create Share Link"}
-          </button>
-          {shareUrl && (
-            <div style={{ marginTop: "16px", padding: "14px", background: "#eff6ff", borderRadius: "10px", border: "1px solid #bfdbfe" }}>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "8px" }}>
-                <div style={{ flex: 1, fontSize: "12px", color: "#1d4ed8", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const, fontFamily: "monospace", background: "white", padding: "6px 10px", borderRadius: "6px", border: "1px solid #bfdbfe" }}>{shareUrl}</div>
-                <button onClick={copy} style={{ background: copied ? "#22c55e" : "white", color: copied ? "white" : "#374151", border: "1px solid #e5e7eb", borderRadius: "8px", padding: "6px 12px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>{copied ? "✓" : "Copy"}</button>
+            <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              Full HTML report with summary, risks, legal terms, and checklist. Open in your browser and print to PDF.
+            </p>
+          </div>
+
+          <div>
+            <Button
+              variant="primary"
+              fullWidth
+              loading={generating}
+              disabled={!documentId || generating}
+              onClick={generate}
+              leftIcon={!generating ? <DownloadIcon size={16} /> : undefined}
+            >
+              {!documentId
+                ? 'Analyze a document first'
+                : generating
+                ? 'Generating…'
+                : reportUrl
+                ? 'Regenerate Report'
+                : 'Generate Report'}
+            </Button>
+
+            {reportUrl && (
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '12px 14px',
+                  backgroundColor: 'var(--status-closed-bg)',
+                  border: '1px solid var(--status-closed-border)',
+                  borderRadius: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 600 }}>Report ready</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.open(reportUrl, '_blank')}
+                    rightIcon={<ArrowUpRightIcon size={14} />}
+                  >
+                    Open
+                  </Button>
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                  Use Ctrl+P or ⌘P to save as PDF.
+                </div>
               </div>
-              {shareExpiry && <div style={{ fontSize: "11px", color: "#6b7280" }}>🕐 Expires: {new Date(shareExpiry).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}</div>}
+            )}
+          </div>
+        </Card>
+
+        <Card padding="lg" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '16px' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+              <ShareIcon size={18} />
+              <div style={{ fontWeight: 700, fontSize: '16px' }}>Share Report</div>
             </div>
-          )}
-        </div>
+            <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+              Create a secure link to share with an advocate or family member. Links expire automatically after 7 days.
+            </p>
+          </div>
+
+          <div>
+            <Button
+              variant="outline"
+              fullWidth
+              loading={sharing}
+              disabled={!documentId || sharing || !reportUrl}
+              onClick={share}
+              leftIcon={!sharing ? <ShareIcon size={16} /> : undefined}
+            >
+              {sharing
+                ? 'Creating Link…'
+                : !reportUrl
+                ? 'Generate report first'
+                : shareUrl
+                ? 'Create New Link'
+                : 'Create Share Link'}
+            </Button>
+
+            {shareUrl && (
+              <div
+                style={{
+                  marginTop: '14px',
+                  padding: '12px 14px',
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div
+                    className="truncate-1"
+                    style={{
+                      flex: 1,
+                      fontSize: '12px',
+                      fontFamily: 'var(--font-mono)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {shareUrl}
+                  </div>
+                  <Button
+                    variant={copied ? 'primary' : 'outline'}
+                    size="sm"
+                    onClick={copy}
+                    leftIcon={copied ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
+                  >
+                    {copied ? 'Copied' : 'Copy'}
+                  </Button>
+                </div>
+                {shareExpiry && (
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                    Expires{' '}
+                    {new Date(shareExpiry).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </Card>
       </div>
     </div>
   );
@@ -267,36 +681,63 @@ const ReportSection: React.FC<{ documentId: string }> = ({ documentId }) => {
 
 // ── Tools Page ─────────────────────────────────────────────────────────────
 const ToolsPage: React.FC<ToolsPageProps> = ({ documentId, documentName, onBack }) => {
-  const [activeSection, setActiveSection] = useState<"checklist" | "dictionary" | "report">("checklist");
+  const [activeSection, setActiveSection] = useState<'checklist' | 'dictionary' | 'report'>('checklist');
   const sections = [
-    { id: "checklist" as const, label: "✅ Checklist" },
-    { id: "dictionary" as const, label: "📖 Dictionary" },
-    { id: "report" as const, label: "📄 Report" },
+    { id: 'checklist' as const, label: 'Checklist' },
+    { id: 'dictionary' as const, label: 'Legal Dictionary' },
+    { id: 'report' as const, label: 'Save & Share Report' },
   ];
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f8fafc" }}>
-      <div style={{ background: "white", borderBottom: "1px solid #f3f4f6", padding: "0 24px", position: "sticky" as const, top: 96, zIndex: 100 }}>
-        <div style={{ maxWidth: "900px", margin: "0 auto", display: "flex", alignItems: "center", gap: "16px", height: "72px" }}>
-          <button onClick={onBack} style={{ display: "flex", alignItems: "center", gap: "6px", background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: "14px", fontWeight: 600, padding: "6px 10px", borderRadius: "8px" }}>← Back to Analysis</button>
-          <div style={{ width: "1px", height: "20px", background: "#f3f4f6" }} />
-          <div style={{ fontSize: "14px", color: "#9ca3af", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" as const }}>{documentName || "Document Tools"}</div>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <Button variant="outline" size="sm" onClick={onBack} leftIcon={<ArrowLeftIcon size={15} />}>
+          Back to Overview
+        </Button>
+        {documentName && (
+          <span
+            className="truncate-1"
+            style={{ fontSize: '13px', color: 'var(--text-secondary)', maxWidth: '320px' }}
+          >
+            {documentName}
+          </span>
+        )}
       </div>
-      <div style={{ maxWidth: "900px", margin: "0 auto", padding: "32px 24px" }}>
-        <div style={{ marginBottom: "32px" }}>
-          <h1 style={{ margin: "0 0 8px", fontSize: "28px", fontWeight: 800, color: "#1f2937" }}>Document Tools</h1>
-          <p style={{ margin: 0, fontSize: "15px", color: "#6b7280" }}>Checklist, legal dictionary, and report for your document</p>
-        </div>
-        <div style={{ display: "flex", gap: "8px", marginBottom: "32px", background: "white", padding: "6px", borderRadius: "14px", border: "1px solid #f3f4f6", width: "fit-content" }}>
-          {sections.map(s => (
-            <button key={s.id} onClick={() => setActiveSection(s.id)} style={{ padding: "10px 20px", borderRadius: "10px", border: "none", background: activeSection === s.id ? "#7c3aed" : "transparent", color: activeSection === s.id ? "white" : "#6b7280", fontSize: "14px", fontWeight: 600, cursor: "pointer", transition: "all 0.15s" }}>{s.label}</button>
-          ))}
-        </div>
-        {activeSection === "checklist" && <ChecklistSection documentId={documentId} />}
-        {activeSection === "dictionary" && <DictionarySection documentId={documentId} />}
-        {activeSection === "report" && <ReportSection documentId={documentId} />}
+
+      <div>
+        <h1 className="font-display" style={{ fontSize: 'clamp(26px, 3.5vw, 34px)', lineHeight: 1.12 }}>
+          Document Tools
+        </h1>
+        <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+          Checklist, legal dictionary, and downloadable report
+        </p>
       </div>
+
+      <div className="chip-scroll-row" role="tablist" aria-label="Document tools">
+        {sections.map((s) => (
+          <FilterChip
+            key={s.id}
+            role="tab"
+            aria-selected={activeSection === s.id}
+            active={activeSection === s.id}
+            onClick={() => setActiveSection(s.id)}
+          >
+            {s.label}
+          </FilterChip>
+        ))}
+      </div>
+
+      {activeSection === 'checklist' && <ChecklistSection documentId={documentId} />}
+      {activeSection === 'dictionary' && <DictionarySection documentId={documentId} />}
+      {activeSection === 'report' && <ReportSection documentId={documentId} />}
     </div>
   );
 };

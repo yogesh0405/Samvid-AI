@@ -29,10 +29,9 @@ export function formatFileSize(bytes: number): string {
 
 export function formatDate(isoString: string): string {
   try {
-    // Backend returns local time with no timezone — just format it directly
-    const date = new Date(isoString + 'Z'); // treat as UTC
+    const date = new Date(isoString + 'Z');
     const ist = new Date(date.getTime() + 5.5 * 60 * 60 * 1000);
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const day = ist.getUTCDate();
     const month = months[ist.getUTCMonth()];
     const year = ist.getUTCFullYear();
@@ -53,39 +52,55 @@ export function formatDuration(seconds: number): string {
   return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
 }
 
-// ─── Risk utilities ──────────────────────────────────
+// ─── Risk utilities (Reference 1 light chips with dark text) ───
 
 export const RISK_CONFIG: Record<
   RiskLevel,
-  { label: string; color: string; bg: string; border: string; icon: string }
+  {
+    label: string;
+    color: string;
+    bg: string;
+    border: string;
+    dot: string;
+    tone: 'closed' | 'pending' | 'critical';
+    icon: string;
+  }
 > = {
   low: {
     label: 'Low Risk',
-    color: '#15803d',
-    bg: '#f0fdf4',
-    border: '#86efac',
+    color: '#211D10',
+    bg: '#E7F0EA',
+    border: '#A9C7B3',
+    dot: '#4C7A5A',
+    tone: 'closed',
     icon: '✓',
   },
   medium: {
     label: 'Medium Risk',
-    color: '#b45309',
-    bg: '#fffbeb',
-    border: '#fcd34d',
-    icon: '⚠',
+    color: '#211D10',
+    bg: '#FBF1DE',
+    border: '#F0CA8B',
+    dot: '#E9A23B',
+    tone: 'pending',
+    icon: '!',
   },
   high: {
     label: 'High Risk',
-    color: '#c2410c',
-    bg: '#fff7ed',
-    border: '#fb923c',
+    color: '#211D10',
+    bg: '#FBECE2',
+    border: '#E9B996',
+    dot: '#D97736',
+    tone: 'pending',
     icon: '!',
   },
   critical: {
     label: 'Critical Risk',
-    color: '#991b1b',
-    bg: '#fef2f2',
-    border: '#fca5a5',
-    icon: '‼',
+    color: '#211D10',
+    bg: '#FBEBE7',
+    border: '#EBB8AE',
+    dot: '#C84B31',
+    tone: 'critical',
+    icon: '!!',
   },
 };
 
