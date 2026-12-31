@@ -13,6 +13,8 @@ logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 LANGUAGE_NAMES = {
     "en": "English", "hi": "Hindi", "ta": "Tamil",
     "te": "Telugu", "mr": "Marathi",
+    "bn": "Bengali", "gu": "Gujarati", "kn": "Kannada",
+    "ml": "Malayalam", "pa": "Punjabi", "or": "Odia",
 }
 
 
