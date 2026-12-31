@@ -38,11 +38,11 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [selectedLang, setSelectedLang] = useState<LanguageCode>(
-    ['en', 'hi', 'mr'].includes(activeLanguage) ? activeLanguage : 'en'
+    ['en', 'hi'].includes(activeLanguage) ? activeLanguage : 'en'
   );
 
   useEffect(() => {
-    if (['en', 'hi', 'mr'].includes(activeLanguage)) {
+    if (['en', 'hi'].includes(activeLanguage)) {
       setSelectedLang(activeLanguage);
     }
   }, [activeLanguage]);
@@ -107,7 +107,7 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
           Voice Explanation
         </h3>
         <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-          Listen to an audio summary in English, Hindi, or Marathi
+          Listen to an accurate audio summary in English or Hindi
         </p>
       </div>
 
@@ -128,7 +128,7 @@ const VoicePanel: React.FC<VoicePanelProps> = ({
               onChange={(e) => setSelectedLang(e.target.value as LanguageCode)}
               disabled={isLoading}
             >
-              {SUPPORTED_LANGUAGES.filter((l) => ['en', 'hi', 'mr'].includes(l.code)).map((l) => (
+              {SUPPORTED_LANGUAGES.filter((l) => ['en', 'hi'].includes(l.code)).map((l) => (
                 <option key={l.code} value={l.code}>
                   {l.nativeName} ({l.name})
                 </option>

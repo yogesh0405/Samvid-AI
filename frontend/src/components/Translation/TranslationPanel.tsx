@@ -51,7 +51,7 @@ const TranslationPanel: React.FC<TranslationPanelProps> = ({
             Translate Summary
           </h3>
           <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-            11 supported Indian languages
+            5 supported languages
           </p>
         </div>
 

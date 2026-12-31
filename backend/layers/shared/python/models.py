@@ -39,13 +39,7 @@ class SupportedLanguage(str, Enum):
     HINDI = "hi"
     TAMIL = "ta"
     TELUGU = "te"
-    BENGALI = "bn"
     MARATHI = "mr"
-    GUJARATI = "gu"
-    KANNADA = "kn"
-    MALAYALAM = "ml"
-    PUNJABI = "pa"
-    ODIA = "or"
     ENGLISH = "en"
 
 
@@ -53,13 +47,7 @@ LANGUAGE_NAMES = {
     "hi": "Hindi",
     "ta": "Tamil",
     "te": "Telugu",
-    "bn": "Bengali",
     "mr": "Marathi",
-    "gu": "Gujarati",
-    "kn": "Kannada",
-    "ml": "Malayalam",
-    "pa": "Punjabi",
-    "or": "Odia",
     "en": "English",
 }
 

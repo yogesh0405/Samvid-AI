@@ -15,11 +15,8 @@ logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 # Languages with native Polly support
 POLLY_SUPPORTED = {
-    "en": {"voice_id": "Joanna", "engine": "neural"},
-    "hi": {"voice_id": "Aditi",  "engine": "standard"},
-    "ta": {"voice_id": "Aditi",  "engine": "standard"},
-    "te": {"voice_id": "Aditi",  "engine": "standard"},
-    "mr": {"voice_id": "Aditi",  "engine": "standard"},
+    "en": {"voice_id": "Joanna", "engine": "neural", "language_code": "en-IN"},
+    "hi": {"voice_id": "Kajal", "engine": "neural", "language_code": "hi-IN"},
 }
 
 LANGUAGE_NAMES = {
@@ -37,6 +34,18 @@ def lambda_handler(event, context):
 
         lang_code = (body.get("language_code") or body.get("languageCode", "en")).lower().strip()
         lang_name = LANGUAGE_NAMES.get(lang_code, lang_code)
+        existing_voice = get_record(document_id, f"VOICE#{lang_code}")
+        if existing_voice and existing_voice.get("audioUrl"):
+            return ok({
+                "document_id": document_id,
+                "audio_url": existing_voice["audioUrl"],
+                "language_name": existing_voice.get("languageName", lang_name),
+                "duration_estimate_seconds": existing_voice.get("durationEstimateSeconds", 0),
+                "voice_id": existing_voice.get("voiceId", "Joanna"),
+                "native_voice_available": existing_voice.get("nativeVoiceAvailable", True),
+                "audio_note": None,
+                "cached": True,
+            })
 
         # Determine which voice to use
         if lang_code in POLLY_SUPPORTED:
@@ -69,7 +78,7 @@ def lambda_handler(event, context):
         if not analysis and lang_code not in POLLY_SUPPORTED:
             raise DocumentNotFoundError(document_id)
 
-        script = f"{doc_type}. {summary} {risk_summary}"
+        script = f"{doc_type}. {summary} Risk summary: {risk_summary}".strip()
         script = script[:2900]
 
         polly = boto3.client("polly", region_name=os.environ.get("AWS_REGION", "ap-south-1"))
@@ -78,6 +87,7 @@ def lambda_handler(event, context):
             OutputFormat="mp3",
             VoiceId=polly_config["voice_id"],
             Engine=polly_config["engine"],
+            LanguageCode=polly_config["language_code"],
         )
 
         audio_bytes = response["AudioStream"].read()

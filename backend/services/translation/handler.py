@@ -11,26 +11,52 @@ logger = logging.getLogger(__name__)
 logger.setLevel(os.environ.get("LOG_LEVEL", "INFO"))
 
 LANGUAGE_NAMES = {
-    "hi": "Hindi", "ta": "Tamil", "te": "Telugu", "bn": "Bengali",
-    "mr": "Marathi", "gu": "Gujarati", "kn": "Kannada", "ml": "Malayalam",
-    "pa": "Punjabi", "or": "Odia", "en": "English",
+    "en": "English", "hi": "Hindi", "ta": "Tamil",
+    "te": "Telugu", "mr": "Marathi",
 }
 
 
-def translate_with_groq(text, lang_name, api_key):
-    if not text or not text.strip():
-        return ""
+def translate_analysis_with_groq(analysis, lang_name, api_key):
+    payload = {
+        "plain_language_summary": analysis.get("plainLanguageSummary", ""),
+        "risk_summary": analysis.get("riskSummary", ""),
+        "document_type_detected": analysis.get("documentTypeDetected", ""),
+        "key_points": [
+            {"heading": item.get("heading", ""), "detail": item.get("detail", "")}
+            for item in analysis.get("keyPoints", [])
+        ],
+        "actions_to_take": [
+            {
+                "action": item.get("action", ""),
+                "note": item.get("note") or "",
+            }
+            for item in analysis.get("actionsToTake", [])
+        ],
+    }
     client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
     response = client.chat.completions.create(
         model="openai/gpt-oss-20b",
         messages=[
-            {"role": "system", "content": f"Translate the following text to {lang_name}. Output only the translated text, nothing else."},
-            {"role": "user", "content": text[:2000]},
+            {
+                "role": "system",
+                "content": (
+                    f"Translate every text value into natural {lang_name}. "
+                    "Preserve names and legal terms where appropriate. "
+                    "Return ONLY valid JSON with the same keys and array lengths."
+                ),
+            },
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
         temperature=0.1,
-        max_tokens=1000,
+        max_tokens=4000,
+        response_format={"type": "json_object"},
     )
-    return response.choices[0].message.content.strip()
+    raw = response.choices[0].message.content.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    return json.loads(raw.strip())
 
 
 def lambda_handler(event, context):
@@ -50,31 +76,46 @@ def lambda_handler(event, context):
         lang_name = LANGUAGE_NAMES[lang_code]
         api_key = get_openai_api_key()
         logger.info(f"Translating documentId={document_id} to {lang_name} via Groq")
+        existing = get_record(document_id, f"TRANSLATION#{lang_code}")
+        if existing:
+            translated = existing.get("translatedContent", {})
+            return ok({
+                "document_id": document_id,
+                "target_language": lang_code,
+                "target_language_name": lang_name,
+                "translated_content": translated,
+                "cached": True,
+            })
 
+        translated_result = translate_analysis_with_groq(analysis, lang_name, api_key)
         translated = {
-            "plain_language_summary": translate_with_groq(analysis.get("plainLanguageSummary", ""), lang_name, api_key),
-            "risk_summary": translate_with_groq(analysis.get("riskSummary", ""), lang_name, api_key),
-            "document_type_detected": translate_with_groq(analysis.get("documentTypeDetected", ""), lang_name, api_key),
+            "plain_language_summary": translated_result.get("plain_language_summary", ""),
+            "risk_summary": translated_result.get("risk_summary", ""),
+            "document_type_detected": translated_result.get("document_type_detected", ""),
+            "key_points": [
+                {
+                    "heading": item.get("heading", ""),
+                    "detail": item.get("detail", ""),
+                    "important": original.get("important", False),
+                }
+                for item, original in zip(
+                    translated_result.get("key_points", []),
+                    analysis.get("keyPoints", []),
+                )
+            ],
+            "actions_to_take": [
+                {
+                    "action": item.get("action", ""),
+                    "priority": original.get("priority", ""),
+                    "deadline": original.get("deadline"),
+                    "note": item.get("note") or None,
+                }
+                for item, original in zip(
+                    translated_result.get("actions_to_take", []),
+                    analysis.get("actionsToTake", []),
+                )
+            ],
         }
-
-        key_points = []
-        for kp in analysis.get("keyPoints", []):
-            key_points.append({
-                "heading": translate_with_groq(kp.get("heading", ""), lang_name, api_key),
-                "detail": translate_with_groq(kp.get("detail", ""), lang_name, api_key),
-                "important": kp.get("important", False),
-            })
-        translated["key_points"] = key_points
-
-        actions = []
-        for a in analysis.get("actionsToTake", []):
-            actions.append({
-                "action": translate_with_groq(a.get("action", ""), lang_name, api_key),
-                "priority": a.get("priority", ""),
-                "deadline": a.get("deadline"),
-                "note": translate_with_groq(a.get("note", ""), lang_name, api_key) if a.get("note") else None,
-            })
-        translated["actions_to_take"] = actions
 
         translation_record = {
             "documentId": document_id,
