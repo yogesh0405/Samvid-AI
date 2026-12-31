@@ -47,6 +47,10 @@ def lambda_handler(event: dict, context) -> dict:
 
             elif rt == "ANALYSIS":
                 result["analysis"] = {
+                    "is_legal_document": record.get("isLegalDocument", True),
+                    "verification_status": record.get("verificationStatus", "verified"),
+                    "verification_confidence": record.get("verificationConfidence", "high"),
+                    "verification_reason": record.get("verificationReason", ""),
                     "plain_language_summary": record.get("plainLanguageSummary", ""),
                     "document_type_detected": record.get("documentTypeDetected", ""),
                     "language_detected": record.get("languageDetected", ""),

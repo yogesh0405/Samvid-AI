@@ -96,6 +96,10 @@ export interface ActionItem {
 }
 
 export interface LegalAnalysis {
+  is_legal_document?: boolean;
+  verification_status?: 'verified' | 'indeterminate' | 'not_legal_document';
+  verification_confidence?: 'high' | 'medium' | 'low';
+  verification_reason?: string;
   plain_language_summary: string;
   document_type_detected: string;
   language_detected: string;

@@ -518,7 +518,12 @@ export default function App() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <Button variant="ai" size="sm" onClick={() => setChatOpen(true)}>
+                <Button
+                  variant="ai"
+                  size="sm"
+                  onClick={() => setChatOpen(true)}
+                  disabled={pipeline.results.analysis?.is_legal_document === false}
+                >
                   Ask AI
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => setActivePage('tools')}>

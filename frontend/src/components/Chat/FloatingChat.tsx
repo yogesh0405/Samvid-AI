@@ -89,12 +89,17 @@ const FloatingChat: React.FC<FloatingChatProps> = ({
         setSuggested(data.suggestedQuestions.slice(0, 3));
       }
       if (!open) setUnread((prev) => prev + 1);
-    } catch {
+    } catch (err: any) {
+      const serverError =
+        err?.response?.data?.error ||
+        err?.error ||
+        'Sorry, could not process your question. Please try again.';
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: 'Sorry, could not process your question. Please try again.',
+          content: serverError,
+          confidence: 'high',
         },
       ]);
     } finally {
@@ -352,6 +357,7 @@ const FloatingChat: React.FC<FloatingChatProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && send(input)}
+              maxLength={1000}
               placeholder="Ask a question…"
               disabled={loading}
               aria-label="Ask a question about your document"

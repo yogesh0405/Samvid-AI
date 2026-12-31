@@ -98,19 +98,23 @@ def lambda_handler(event, context):
             result = extract_with_ocrspace(file_bytes, mime_type)
             logger.info("OCR.space successful for documentId=" + document_id + ", words=" + str(result["word_count"]))
         except Exception as e:
-            logger.warning("OCR.space failed: " + str(e) + " - using placeholder")
-            result = {
-                "text": "Document uploaded: " + metadata.get("originalFilename", "document") + ". OCR extraction pending.",
-                "confidence": 0,
-                "page_count": 1,
-                "word_count": 10,
-                "character_count": 100,
-            }
+            logger.exception("OCR extraction failed for documentId=" + document_id)
+            update_document_status(document_id, ProcessingStatus.FAILED, error_message="Text extraction failed")
+            return error("We could not read text from this document. Please upload a clear, readable PDF or image.", 422, "OCR_EXTRACTION_FAILED")
+
+        normalized_text = " ".join(result["text"].split())
+        if len(normalized_text) < 40 or result["word_count"] < 8:
+            update_document_status(document_id, ProcessingStatus.FAILED, error_message="Insufficient readable text")
+            return error(
+                "The uploaded document does not contain enough readable text to determine whether it is a legal document.",
+                422,
+                "NO_LEGAL_TEXT",
+            )
 
         ocr_record = {
             "documentId": document_id,
             "recordType": "OCR",
-            "extractedText": result["text"],
+            "extractedText": normalized_text,
             "pageCount": result["page_count"],
             "wordCount": result["word_count"],
             "characterCount": result["character_count"],
